@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="system">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Battery Health Checker &amp; Power Diagnostics</title>
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">⚡</div>
+        <div>
+          <h1>Battery Health Checker</h1>
+          <p class="subtitle" id="privilege-badge">Initializing Windows telemetry...</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary Views">
+        <button class="tab-btn active" data-tab="overview">Overview</button>
+        <button class="tab-btn" data-tab="history">History &amp; Drains</button>
+        <button class="tab-btn" data-tab="settings">Alerts &amp; Settings</button>
+        <button class="tab-btn" data-tab="console">Console <span id="console-err-badge" class="console-err-badge hidden">0</span></button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button id="btn-calibration" class="btn btn-ghost" title="Battery Calibration Guide">Calibration Guide</button>
+        <button id="btn-refresh-report" class="btn btn-secondary" title="Re-run Tier 3 powercfg XML analysis">Refresh Report</button>
+        <button id="btn-hide-tray" class="btn btn-ghost" title="Minimize to System Tray">Tray</button>
+      </div>
+    </header>
+
+    <!-- Plain-language power verdict (no graphs required) -->
+    <div id="charge-status" class="charge-status is-unknown" role="status" aria-live="polite">
+      <span id="charge-status-icon" class="charge-status-icon" aria-hidden="true"></span>
+      <div class="charge-status-body">
+        <p id="charge-status-text" class="charge-status-text">Checking how your PC is powered…</p>
+        <p id="charge-status-detail" class="charge-status-detail">Waiting for the first hardware telemetry tick.</p>
+      </div>
+      <span id="charge-status-rate" class="charge-status-rate">—</span>
+    </div>
+
+    <div id="notices-container" class="notices-stack" aria-live="polite"></div>
+
+    <!-- Empty State: Desktop / No Battery -->
+    <section id="no-battery-view" class="empty-state hidden">
+      <div class="empty-card">
+        <div class="empty-icon">🔌</div>
+        <h2>No Internal Battery Detected</h2>
+        <p>This Windows system reports no internal battery pack (<code>GetSystemPowerStatus</code> flag 128 / empty <code>GUID_DEVCLASS_BATTERY</code> enumeration).</p>
+        <p class="muted">AC Power Status: <strong id="no-bat-ac">Online</strong></p>
+      </div>
+    </section>
+
+    <!-- Main Tab: Overview -->
+    <main id="tab-overview" class="tab-panel active">
+      <div id="multi-battery-bar" class="multi-battery-bar hidden">
+        <span class="label">Power Source:</span>
+        <div id="battery-selector-pills" class="pill-group"></div>
+      </div>
+
+      <section class="hero-grid">
+        <!-- Health Ring Card -->
+        <article class="card health-card">
+          <div class="card-header">
+            <h2>Battery Health</h2>
+            <span id="health-status-pill" class="status-pill">—</span>
+          </div>
+          <div class="ring-wrapper">
+            <svg class="health-ring" viewBox="0 0 180 180" aria-hidden="true">
+              <circle class="ring-track" cx="90" cy="90" r="74" />
+              <circle id="health-ring-arc" class="ring-fill" cx="90" cy="90" r="74" stroke-dasharray="464.96" stroke-dashoffset="464.96" />
+            </svg>
+            <div class="ring-center">
+              <div id="health-pct-value" class="ring-value">—%</div>
+              <div id="wear-pct-value" class="ring-sub">Wear: —%</div>
+            </div>
+          </div>
+          <div id="overprovision-note" class="overprovision-tip hidden" title="Factory cells exceed nominal design capacity rating">
+            ⓘ Factory over-provisioned above 100% design rating (gauge clamped to 100%)
+          </div>
+          <div id="static-fcc-note" class="telemetry-tip hidden" title="Firmware reports Full Charge Capacity identical to Design Capacity (common on OEM controllers that do not expose live wear).">
+            ⓘ Firmware reports Full Charge Capacity identical to Design Capacity — live wear telemetry may be unavailable.
+          </div>
+          <div id="ec-fade-note" class="telemetry-tip hidden" title="The pack has recorded cycles/usage but the embedded controller still reports Full Charge Capacity == Design Capacity, so Windows cannot measure real wear.">
+            ⓘ Usage history and cycle counts exist, yet the controller still reports 100% of design capacity — real wear is hidden by firmware.
+          </div>
+          <div class="capacity-bars">
+            <div class="cap-row">
+              <span>Full Charge Capacity</span>
+              <strong id="cap-full-val">—</strong>
+            </div>
+            <div class="cap-row">
+              <span>Design Capacity</span>
+              <strong id="cap-design-val">—</strong>
+            </div>
+            <div class="progress-track">
+              <div id="cap-ratio-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Live Power & Telemetry Cards -->
+        <article class="card live-card">
+          <div class="card-header">
+            <h2>Live Telemetry</h2>
+            <span id="power-state-badge" class="badge">Polling...</span>
+          </div>
+
+          <div class="live-kpis">
+            <div class="kpi">
+              <span class="kpi-label">Charge Level</span>
+              <strong id="kpi-charge" class="kpi-val">—%</strong>
+              <span id="kpi-eta" class="kpi-sub">ETA: —</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Live Power</span>
+              <strong id="kpi-power" class="kpi-val">— W</strong>
+              <span id="kpi-remaining" class="kpi-sub">Remaining: —</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Voltage</span>
+              <strong id="kpi-voltage" class="kpi-val">— V</strong>
+              <span id="kpi-temp" class="kpi-sub">Temp: —</span>
+            </div>
+            <div class="kpi">
+              <span class="kpi-label">Cycle Count</span>
+              <strong id="kpi-cycles" class="kpi-val">—</strong>
+              <span id="kpi-saver" class="kpi-sub">Battery Saver: Off</span>
+            </div>
+          </div>
+
+          <div class="specs-grid">
+            <div><span class="spec-k">Device Name</span><strong id="spec-device">—</strong></div>
+            <div><span class="spec-k">Manufacturer</span><strong id="spec-mfg">—</strong></div>
+            <div><span class="spec-k">Chemistry</span><strong id="spec-chem">—</strong></div>
+            <div><span class="spec-k">Serial Number</span><strong id="spec-serial">—</strong></div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Power Path: how the machine is really being powered -->
+      <section class="card power-path-card">
+        <div class="card-header">
+          <div>
+            <h2>Power Path</h2>
+            <p class="muted">Whether the motherboard is running from AC, bypassing the pack, or draining it.</p>
+          </div>
+          <span id="power-path-pill" class="path-pill path-unknown">—</span>
+        </div>
+
+        <div class="power-path-body">
+          <div class="power-path-readout">
+            <div id="power-path-headline" class="path-headline">Detecting…</div>
+            <div id="power-path-sublabel" class="path-sublabel">Waiting for the first telemetry tick.</div>
+
+            <div class="path-metrics">
+              <div class="path-metric">
+                <span class="kpi-label">Measured</span>
+                <strong id="power-path-watts" class="path-metric-val">0.00 W</strong>
+              </div>
+              <div class="path-metric">
+                <span class="kpi-label">Source</span>
+                <strong id="power-path-source" class="path-metric-val path-source">—</strong>
+              </div>
+              <div class="path-metric">
+                <span class="kpi-label">In State</span>
+                <strong id="power-path-duration" class="path-metric-val">—</strong>
+              </div>
+              <div class="path-metric">
+                <span class="kpi-label">Confidence</span>
+                <strong id="power-path-confidence" class="path-metric-val">—</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="power-flow">
+            <svg viewBox="0 0 360 170" class="power-flow-svg" role="img" aria-label="Power flow diagram">
+              <defs>
+                <marker id="flow-arrow" viewBox="0 0 10 10" refX="8" refY="5"
+                        markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 0 L 10 5 L 0 10 z" fill="context-stroke"></path>
+                </marker>
+              </defs>
+
+              <g class="flow-node" id="flow-ac">
+                <rect x="10" y="58" width="94" height="54" rx="13"></rect>
+                <text x="57" y="82" text-anchor="middle" class="node-title">AC Adapter</text>
+                <text x="57" y="99" text-anchor="middle" class="node-sub" id="flow-ac-sub">Wall power</text>
+              </g>
+
+              <line id="flow-ac-link" class="flow-link" x1="109" y1="85" x2="131" y2="85"></line>
+
+              <g class="flow-node" id="flow-board">
+                <rect x="133" y="50" width="108" height="70" rx="13"></rect>
+                <text x="187" y="79" text-anchor="middle" class="node-title">Motherboard</text>
+                <text x="187" y="96" text-anchor="middle" class="node-sub" id="flow-board-sub">System load</text>
+              </g>
+
+              <line id="flow-battery-link" class="flow-link" x1="245" y1="85" x2="263" y2="85"></line>
+
+              <g class="flow-node" id="flow-battery">
+                <rect x="265" y="58" width="86" height="54" rx="13"></rect>
+                <text x="308" y="82" text-anchor="middle" class="node-title">Battery</text>
+                <text x="308" y="99" text-anchor="middle" class="node-sub" id="flow-battery-sub">Pack</text>
+              </g>
+            </svg>
+            <div id="power-path-isolation" class="path-isolation hidden">Battery electrically isolated (MOSFETs open)</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Rolling Power & Voltage Chart -->
+      <section class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Real-Time Power Draw (W) &amp; Voltage (V)</h2>
+            <p class="muted">1.5-second hardware polling when active (throttled to 10 s in the tray)</p>
+          </div>
+          <div class="export-group">
+            <button class="btn btn-secondary btn-sm" data-export="json">Export JSON</button>
+            <button class="btn btn-secondary btn-sm" data-export="csv">Export CSV</button>
+            <button class="btn btn-secondary btn-sm" data-export="html">Export HTML</button>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="live-chart"></canvas>
+        </div>
+      </section>
+
+      <!-- Sensor Telemetry & Verification (collapsed by default) -->
+      <details class="card telemetry-drawer" id="telemetry-drawer">
+        <summary>Sensor Telemetry &amp; Verification</summary>
+        <div class="drawer-body">
+          <div class="tier-badges">
+            <span class="tier-chip" id="tier1-chip">Tier 1 IOCTL: —</span>
+            <span class="tier-chip" id="tier15-chip">Tier 1.5 NtPower: —</span>
+            <span class="tier-chip" id="tier2-chip">Tier 2 WMI: —</span>
+            <span class="tier-chip" id="tier3-chip">Tier 3 powercfg: —</span>
+          </div>
+
+          <div class="raw-flags" id="raw-flags">Raw ACPI flags: —</div>
+
+          <h3 class="drawer-title">Structured Diagnostics</h3>
+          <div id="diagnostics-list" class="diag-list">
+            <p class="muted">No hardware-layer failures recorded.</p>
+          </div>
+        </div>
+      </details>
+    </main>
+
+    <!-- Tab: History & Drains -->
+    <section id="tab-history" class="tab-panel">
+      <div class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h2>Historical Capacity Degradation</h2>
+            <p class="muted" id="history-subtitle">Parsed from language-independent Windows powercfg XML</p>
+          </div>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="history-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="two-col-grid">
+        <article class="card">
+          <h2>Runtime Estimates (Active vs. Standby)</h2>
+          <div id="runtime-estimates-box" class="runtime-grid">
+            <p class="muted">No runtime estimates available yet.</p>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>Recent Drain Sessions</h2>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Start</th>
+                  <th>Type</th>
+                  <th>Energy Used</th>
+                  <th>Avg Drain</th>
+                </tr>
+              </thead>
+              <tbody id="drain-sessions-body">
+                <tr><td colspan="4" class="muted">No recent sessions recorded.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Tab: Alerts & Settings -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="two-col-grid">
+        <article class="card">
+          <h2>Smart Windows Toast Alerts</h2>
+          <p class="muted">Notifications fire once per threshold crossing with 3% hysteresis and cooldown protection.</p>
+
+          <div class="setting-row">
+            <div>
+              <strong>High Charge Alert</strong>
+              <p class="muted">Notify when charging reaches target % to reduce high-voltage wear.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cfg-high-enabled" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <label for="cfg-high-threshold">High Charge Threshold (%)</label>
+            <input type="number" id="cfg-high-threshold" min="50" max="100" value="80" class="num-input" />
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <strong>Low Battery Alert</strong>
+              <p class="muted">Notify when discharging falls to threshold % to prevent deep discharge.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cfg-low-enabled" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="setting-row">
+            <label for="cfg-low-threshold">Low Battery Threshold (%)</label>
+            <input type="number" id="cfg-low-threshold" min="5" max="45" value="20" class="num-input" />
+          </div>
+
+          <div class="setting-actions">
+            <button id="btn-test-toast" class="btn btn-secondary">Send Test Toast</button>
+            <button id="btn-save-settings" class="btn btn-primary">Save Preferences</button>
+          </div>
+        </article>
+
+        <article class="card">
+          <h2>System Behavior &amp; Appearance</h2>
+
+          <div class="setting-row">
+            <label for="cfg-theme"><strong>Theme</strong></label>
+            <select id="cfg-theme" class="select-input">
+              <option value="system">Follow Windows System</option>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <strong>Minimize to System Tray on Close</strong>
+              <p class="muted">Keeps 10-second low-CPU background monitoring active and pauses animations while hidden.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cfg-minimize-tray" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <strong>Start with Windows</strong>
+              <p class="muted" id="autostart-hint">Uses Task Scheduler (/RL HIGHEST) when elevated, or HKCU Run in --no-admin mode.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="cfg-autostart" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div id="settings-feedback" class="feedback-msg"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Tab: Console (collapsed / inactive on startup) -->
+    <section id="tab-console" class="tab-panel">
+      <article class="card console-card">
+        <div class="console-toolbar">
+          <div class="console-filters" role="group" aria-label="Log Level Filter">
+            <button class="btn btn-sm console-filter-btn active" data-console-level="all">All</button>
+            <button class="btn btn-sm console-filter-btn" data-console-level="error">Errors</button>
+            <button class="btn btn-sm console-filter-btn" data-console-level="warn">Warnings</button>
+          </div>
+          <input type="search" id="console-search" class="console-search" placeholder="Filter logs by message, command, or source..." autocomplete="off" />
+          <div class="console-actions">
+            <span id="console-stats" class="console-stats">0 entries</span>
+            <label class="console-autoscroll">
+              <input type="checkbox" id="console-autoscroll" checked />
+              <span>Auto-scroll</span>
+            </label>
+            <button id="btn-console-copy" class="btn btn-secondary btn-sm">Copy</button>
+            <button id="btn-console-clear" class="btn btn-ghost btn-sm">Clear</button>
+          </div>
+        </div>
+        <div id="console-stream" class="console-stream" role="log" aria-live="polite"></div>
+      </article>
+    </section>
+  </div>
+
+  <!-- Calibration Guide Modal -->
+  <div id="calibration-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cal-title">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="cal-title">Battery Fuel-Gauge Calibration Guide</h2>
+        <button class="btn btn-ghost" data-close-modal aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Calibration aligns the battery's internal Smart Battery fuel gauge with actual cell capacity—it does not restore chemical degradation, but fixes sudden percentage drops.</p>
+        <ol>
+          <li><strong>Charge to 100%:</strong> Plug in your AC adapter and leave connected for 2 hours after reaching 100% so the pack cools and balances.</li>
+          <li><strong>Unplug &amp; Discharge Smoothly:</strong> Disconnect AC and use the laptop normally until Windows reaches ~5–7% (avoid repeated hard power-offs).</li>
+          <li><strong>Rest Briefly:</strong> Let the battery sit discharged for 1–2 hours so open-circuit voltage stabilizes.</li>
+          <li><strong>Recharge Uninterrupted:</strong> Plug in AC and charge continuously back to 100%.</li>
+        </ol>
+        <p class="muted">Recommended frequency: once every 3–6 months, or after replacing a battery pack.</p>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/consoleLog.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/exporter.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

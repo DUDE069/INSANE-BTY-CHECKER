@@ -1,0 +1,16 @@
+{
+  "name": "battery-health-checker-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ultra-lightweight Windows 10/11 Battery Health Checker & Power Diagnostics (Tauri v2)",
+  "scripts": {
+    "tauri": "tauri",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build",
+    "build:portable": "powershell -ExecutionPolicy Bypass -File ./scripts/build-portable.ps1",
+    "test": "node -e \"require('child_process').execSync('cargo test --manifest-path src-tauri/Cargo.toml', {stdio:'inherit', env:{...process.env, NO_ADMIN_MANIFEST:'1'}})\""
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.1.0"
+  }
+}

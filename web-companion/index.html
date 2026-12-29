@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Battery Health Checker — Windows Power Diagnostics &amp; Local Report Analyzer</title>
+  <meta name="description" content="Ultra-lightweight Windows 10/11 battery health utility with Win32 IOCTL telemetry, plus a 100% client-side drag-and-drop powercfg battery report analyzer." />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a href="#top" class="brand">
+        <span class="brand-badge" aria-hidden="true">⚡</span>
+        <span>Battery Health Checker</span>
+      </a>
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#analyzer">Web Analyzer</a>
+        <a href="#features">Architecture</a>
+        <a href="#download">Download</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="header-right">
+        <div id="browser-battery-pill" class="browser-pill hidden" title="Live browser Battery Status API preview. Browsers hide hardware mWh health data — use the Analyzer or Desktop App below for wear metrics.">
+          <span class="dot"></span>
+          <span id="browser-battery-readout">—</span>
+          <a href="#analyzer">Check Wear →</a>
+        </div>
+        <button id="theme-toggle" class="btn btn-ghost btn-sm" type="button">🌙 Dark</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero & Download Portal -->
+    <section id="download" class="hero container">
+      <div class="hero-copy">
+        <div class="trust-row">
+          <span class="chip">Windows 10 / 11 (x64)</span>
+          <span class="chip">100% Offline &amp; Open Source</span>
+          <span class="chip" id="release-tag">v1.0.0</span>
+        </div>
+        <h1>Precision Battery Diagnostics Without the Bloat.</h1>
+        <p class="lead">
+          Inspect real hardware <code>mWh</code> capacity, live wattage, voltage, firmware cycle counts, and historical wear—using read-only Win32 IOCTLs, WMI verification, and language-independent <code>powercfg</code> XML parsing.
+        </p>
+
+        <div class="cta-row">
+          <a id="btn-download-exe" class="btn btn-primary btn-lg" href="#download">
+            <span class="btn-title">Download Installer (.exe)</span>
+            <span class="btn-meta">Battery Health Checker_1.0.0_x64-setup.exe</span>
+          </a>
+          <a id="btn-download-zip" class="btn btn-secondary btn-lg" href="#download">
+            <span class="btn-title">Download Portable (.zip)</span>
+            <span class="btn-meta">Battery-Health-Checker-Portable-win64.zip</span>
+          </a>
+        </div>
+
+        <div class="release-box">
+          <div class="release-box-head">
+            <strong id="release-source-note">Release Notes &amp; Checksums</strong>
+            <a href="#analyzer" class="inline-link">Or analyze your report in-browser ↓</a>
+          </div>
+          <ul id="release-changelog" class="changelog-list"></ul>
+          <div class="checksums">
+            <div><span>Installer SHA-256:</span> <code id="sha-installer">—</code></div>
+            <div><span>Portable SHA-256:</span> <code id="sha-portable">—</code></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dashboard Preview Frame -->
+      <div class="hero-preview" aria-label="Desktop Application Preview">
+        <div class="preview-window">
+          <div class="preview-titlebar">
+            <span>● ● ●</span>
+            <span>Battery Health Checker — Administrator</span>
+          </div>
+          <div class="preview-body">
+            <div class="preview-ring">
+              <div class="preview-ring-inner">
+                <strong>91.4%</strong>
+                <span>Healthy · 8.6% wear</span>
+              </div>
+            </div>
+            <div class="preview-stats">
+              <div class="pstat"><span>Live Power</span><strong>-11.8 W</strong></div>
+              <div class="pstat"><span>Full / Design</span><strong>63,974 / 69,993 mWh</strong></div>
+              <div class="pstat"><span>Voltage / Temp</span><strong>12.42 V · 31.4 °C</strong></div>
+              <div class="pstat"><span>Background Tray</span><strong>&lt; 50 MB RAM · ~0% CPU</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Zero-Install Drag-and-Drop Battery Report Analyzer -->
+    <section id="analyzer" class="analyzer-section container">
+      <div class="section-head">
+        <div>
+          <span class="privacy-badge">🔒 Processed 100% locally in your browser — your file is never uploaded</span>
+          <h2>Zero-Install Battery Report Analyzer</h2>
+          <p class="muted">Generate a Windows battery report in one command and drop the XML (recommended) or HTML file below to inspect wear, cycle count, and capacity degradation.</p>
+        </div>
+        <button id="btn-load-sample" class="btn btn-secondary" type="button">Load Sample Report</button>
+      </div>
+
+      <div class="command-card">
+        <div class="command-tabs">
+          <button class="cmd-tab active" data-cmd-mode="xml" type="button">XML Report (Recommended)</button>
+          <button class="cmd-tab" data-cmd-mode="html" type="button">Standard HTML Report</button>
+        </div>
+        <div class="command-row">
+          <code id="powercfg-command-text">powercfg /batteryreport /xml /output "%USERPROFILE%\Desktop\batteryreport.xml"</code>
+          <button id="btn-copy-cmd" class="btn btn-primary btn-sm" type="button"><span id="copy-status">Copy</span></button>
+        </div>
+      </div>
+
+      <div id="drop-zone" class="drop-zone" role="button" tabindex="0" aria-label="Drop batteryreport.xml or battery-report.html here, or click to select a file">
+        <input id="report-file-input" type="file" accept=".xml,.html,.htm" hidden />
+        <div class="drop-icon">📂</div>
+        <strong>Drag &amp; drop <code>batteryreport.xml</code> or <code>battery-report.html</code> here</strong>
+        <span>or click to browse your computer · Zero network requests</span>
+      </div>
+
+      <div id="analyzer-error" class="error-banner hidden" role="alert"></div>
+
+      <div id="analyzer-placeholder" class="placeholder-note">
+        Drop your Windows report above or click <strong>Load Sample Report</strong> to preview the interactive degradation dashboard.
+      </div>
+
+      <div id="analyzer-results" class="analyzer-results hidden">
+        <div class="results-toolbar">
+          <div id="web-battery-tabs" class="pill-group hidden"></div>
+          <div class="toolbar-actions">
+            <button id="btn-download-json" class="btn btn-secondary btn-sm" type="button">Download Summary (JSON)</button>
+            <button id="btn-print-pdf" class="btn btn-secondary btn-sm" type="button">Print / Save PDF</button>
+          </div>
+        </div>
+
+        <div class="analyzer-grid">
+          <article class="card health-card">
+            <div class="card-head">
+              <h3>Battery Health</h3>
+              <span id="web-health-badge" class="status-pill">—</span>
+            </div>
+            <div class="ring-wrapper">
+              <svg class="health-ring" viewBox="0 0 180 180" aria-hidden="true">
+                <circle class="ring-track" cx="90" cy="90" r="74" />
+                <circle id="web-ring-arc" class="ring-fill" cx="90" cy="90" r="74" stroke-dasharray="464.96" stroke-dashoffset="464.96" />
+              </svg>
+              <div class="ring-center">
+                <div id="web-health-pct" class="ring-value">—%</div>
+                <div id="web-wear-pct" class="ring-sub">Wear: —%</div>
+              </div>
+            </div>
+            <div id="web-overprovision-tip" class="overprovision-tip hidden">
+              ⓘ Factory over-provisioned above 100% design rating (gauge clamped to 100%).
+            </div>
+            <div class="cap-summary">
+              <div class="cap-row"><span>Full Charge Capacity</span><strong id="web-full-cap">—</strong></div>
+              <div class="cap-row"><span>Design Capacity</span><strong id="web-design-cap">—</strong></div>
+              <div class="progress-track"><div id="web-cap-bar" class="progress-fill" style="width:0%"></div></div>
+            </div>
+          </article>
+
+          <article class="card specs-card">
+            <h3>Hardware &amp; Report Specifications</h3>
+            <div class="specs-table">
+              <div><span>Battery ID</span><strong id="web-spec-id">—</strong></div>
+              <div><span>Manufacturer</span><strong id="web-spec-mfg">—</strong></div>
+              <div><span>Chemistry</span><strong id="web-spec-chem">—</strong></div>
+              <div><span>Serial Number</span><strong id="web-spec-serial">—</strong></div>
+              <div><span>Cycle Count</span><strong id="web-spec-cycles">—</strong></div>
+              <div><span>Parsed Source</span><strong id="web-spec-format">—</strong></div>
+              <div><span>Est. Runtime (Full)</span><strong id="web-rt-full">—</strong></div>
+              <div><span>Est. Runtime (Design)</span><strong id="web-rt-design">—</strong></div>
+            </div>
+
+            <div class="desktop-cta-box">
+              <div>
+                <strong>Want live wattage, voltage, tray monitoring &amp; 80% charge alerts?</strong>
+                <p class="muted">Browsers cannot read real-time Win32 IOCTL sensors. Install the lightweight Windows Desktop App.</p>
+              </div>
+              <a href="#download" class="btn btn-primary btn-sm">Get Desktop App</a>
+            </div>
+          </article>
+        </div>
+
+        <article class="card chart-panel">
+          <div class="card-head">
+            <div>
+              <h3>Capacity Degradation Over Time</h3>
+              <p class="muted">Hover over points to inspect Full Charge vs. Design Capacity across Windows history entries.</p>
+            </div>
+            <div id="web-chart-tooltip" class="chart-tooltip hidden"></div>
+          </div>
+          <div class="canvas-box">
+            <canvas id="web-degradation-chart"></canvas>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Architecture & Feature Comparison -->
+    <section id="features" class="container section-block">
+      <h2>Desktop App vs. Standard Browser APIs</h2>
+      <p class="muted">Why our Desktop App pairs a Three-Tier Windows Telemetry Engine with this local companion portal.</p>
+      <div class="table-wrap card">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>Desktop App (Win32 IOCTL + WMI + powercfg)</th>
+              <th>Web Analyzer (powercfg Upload)</th>
+              <th>Browser <code>navigator.getBattery()</code></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Design vs. Full Charge Capacity (<code>mWh</code>)</td>
+              <td>✅ Real-time via Tier 1 &amp; 2</td>
+              <td>✅ Historical via XML/HTML</td>
+              <td>❌ Blocked by browser spec</td>
+            </tr>
+            <tr>
+              <td>Live Wattage (W), Voltage (V), Temp (°C)</td>
+              <td>✅ 2s Win32 IOCTL polling</td>
+              <td>❌ Snapshot only</td>
+              <td>❌ Not exposed</td>
+            </tr>
+            <tr>
+              <td>80% High / 20% Low Windows Toast Alerts</td>
+              <td>✅ Background tray + Task Scheduler</td>
+              <td>❌</td>
+              <td>❌</td>
+            </tr>
+            <tr>
+              <td>Zero-Install Local Report Inspection</td>
+              <td>✅ Automatic XML engine</td>
+              <td>✅ Drag &amp; drop in any browser</td>
+              <td>⚠️ Charge % only (Chromium)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- FAQ & System Requirements -->
+    <section id="faq" class="container section-block">
+      <h2>System Requirements &amp; FAQ</h2>
+      <div class="faq-grid">
+        <article class="card">
+          <h3>Why does the desktop app request Administrator privileges?</h3>
+          <p class="muted">Windows restricts <code>powercfg /batteryreport</code> and certain <code>ROOT\WMI</code> hardware classes on locked-down accounts. You can also run with <code>--no-admin</code> for standard user fallback.</p>
+        </article>
+        <article class="card">
+          <h3>What if <code>powercfg</code> fails with Error 0x422?</h3>
+          <p class="muted">Error <code>0x422</code> means the Windows <strong>Diagnostic Policy Service (DPS)</strong> is disabled. Open <code>services.msc</code>, set Diagnostic Policy Service to Automatic, and start it.</p>
+        </article>
+        <article class="card">
+          <h3>Why does Cycle Count say "Not reported by firmware"?</h3>
+          <p class="muted">Some OEM embedded controllers do not expose cycle counters over ACPI/SMBus. Rather than showing a misleading <code>0</code>, we surface this firmware limitation explicitly.</p>
+        </article>
+        <article class="card">
+          <h3>Is any battery data uploaded to a server?</h3>
+          <p class="muted">Never. Both the desktop app and the web analyzer process all hardware telemetry and <code>batteryreport</code> files 100% locally on your device.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <span>Battery Health Checker &amp; Power Diagnostics Suite · Clean-Room Open Source</span>
+      <span>100% Local Processing · Windows 10 &amp; 11</span>
+    </div>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

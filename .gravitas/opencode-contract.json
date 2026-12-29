@@ -1,0 +1,18 @@
+{
+  "mode": "implement",
+  "objective": "Freshly rebuild Battery Health Checker (desktop-app) from D:\\INSANE-APPS\\INSANE-BTY-CHECKER after closing the stale running instance (user-approved), replace dist\\BatteryHealthChecker-Updated.exe, regenerate the portable zip + checksums via scripts\\build-portable.ps1, and add start.bat.",
+  "acceptance_criteria": [
+    "Stale BatteryHealthChecker-Updated process closed before binary replacement",
+    "cargo build --release PASS after final edit",
+    "dist\\BatteryHealthChecker-Updated.exe replaced with the fresh release binary (timestamp newer than build start)",
+    "scripts\\build-portable.ps1 regenerates Battery-Health-Checker-Portable-win64.zip and checksums-sha256.txt",
+    "Fresh exe launches and stays alive at least 6 seconds (or marked UNCERTAIN if an elevation prompt blocks unattended launch)",
+    "start.bat exists at project root, is %~dp0-relative and fully quoted",
+    ".specify/specs/001-workspace-repair/{spec,plan,tasks,checklist}.md exist"
+  ],
+  "allowed_write_scope": ["."],
+  "policy": {
+    "uncertainty": "medium",
+    "verification_depth": "impact"
+  }
+}

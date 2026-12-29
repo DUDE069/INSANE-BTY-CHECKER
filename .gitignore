@@ -1,0 +1,44 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+debug_session.log
+
+# Dependencies & build artifacts
+node_modules/
+src-tauri/target/
+target/
+dist/
+build/
+__pycache__/
+*.pyc
+.venv/
+venv/
+desktop-app/src-tauri/target/
+desktop-app/dist/
+desktop-app/node_modules/
+**/*.rs.bk
+
+# Binaries & archives
+*.exe
+*.msi
+*.zip
+
+# Runtime user caches & queues
+data/start_apps_cache.json
+data/pending_cloud_jobs.json
+
+# OS, Editors & Temp Reports
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/
+*batteryreport*.xml
+*battery-report*.html
+scratch/
